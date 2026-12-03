@@ -53,6 +53,20 @@
 
   .inplay { margin: 14px 2px 24px; }
 
+  /* Summary view (blog embed): headline only, whole board is a link */
+  .summary .wrap { padding: 12px 12px 14px; }
+  .summary h1 { font-size: clamp(1.7rem, 5vw, 2.4rem); margin-bottom: .3em; }
+  .summary .status { margin-bottom: 10px; }
+  .summary .status .pill:nth-child(2), .summary .split { display: none; }
+  .summary .inplay { margin: 10px 2px 6px; font-size: .95rem; }
+  .boardlink { text-decoration: none; color: var(--board-ink); cursor: pointer; transition: box-shadow .2s, transform .2s; }
+  .boardlink:hover { box-shadow: 0 6px 20px rgba(20,27,38,.25); transform: translateY(-1px); }
+  .boardlink:focus-visible { outline: 3px solid #3C78D8; outline-offset: 3px; }
+  @media (prefers-reduced-motion: reduce) { .boardlink, .boardlink:hover { transition: none; transform: none; } }
+  .cta { margin: 0 2px; }
+  .cta a { font-family: var(--display); font-weight: 900; text-transform: uppercase; letter-spacing: .06em; font-size: 1.1rem; color: var(--ink); text-decoration: none; border-bottom: 3px solid var(--ink); }
+  .cta a:hover { border-bottom-color: #3C78D8; }
+
   /* Sections and tables */
   section { margin-bottom: 26px; }
   h2 { font-family: var(--display); font-weight: 900; text-transform: uppercase; font-size: 1.55rem; letter-spacing: .03em; margin: 0 0 4px; }
@@ -107,7 +121,12 @@
    ===================================================================== */
 const CONFIG = {
   // Published CSV link for the "Board Feed" tab ONLY. Leave "" to show SAMPLE data.
-  csvUrl: "https://docs.google.com/spreadsheets/d/e/2PACX-1vQFeEJARbJP1OtH4KPO4mLtKJ29qRwVBJ9I3SjFFdoLiQHITL-E5dAb5V5WzbxwhxWN-WLU0QWE3r1r/pub?gid=700100200&single=true&output=csv",
+  csvUrl: "",
+
+  // The blog embeds this page with ?view=summary (headline only). Clicking it opens
+  // the full standings. Leave "" to use this same page without ?view=summary.
+  fullPageUrl: "",
+  openFullPageInNewTab: false,
 
   refreshMinutes: 10,
   schoolYear: "2026-27",
@@ -166,6 +185,18 @@ Meta,_updated,2026-12-03`
 const HOUSES = CONFIG.houses.map(h => h.name);
 const HOUSE = Object.fromEntries(CONFIG.houses.map(h => [h.name, h]));
 const REDUCED = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const SUMMARY = new URLSearchParams(location.search).get("view") === "summary";
+if (SUMMARY) document.documentElement.classList.add("summary");
+function fullUrl() {
+  if (CONFIG.fullPageUrl) return CONFIG.fullPageUrl;
+  const u = new URL(location.href); u.searchParams.delete("view"); return u.toString();
+}
+function boardOpen(label) {
+  if (!SUMMARY) return `<div class="board" role="region" aria-label="${esc(label)}">`;
+  return `<a class="board boardlink" href="${esc(fullUrl())}" target="${CONFIG.openFullPageInNewTab ? "_blank" : "_top"}" rel="noopener" aria-label="${esc(label)}. Open the full standings.">`;
+}
+const boardClose = () => SUMMARY ? `</a>` : `</div>`;
+const ctaHtml = () => `<p class="cta"><a href="${esc(fullUrl())}" target="${CONFIG.openFullPageInNewTab ? "_blank" : "_top"}" rel="noopener">See every category and the full standings <span aria-hidden="true">›</span></a></p>`;
 let firstRender = true, lastModel = null, lastError = null, usingSample = false;
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -326,7 +357,7 @@ function render(model) {
       <h1>Race for the Gossage Cup</h1>
       <div class="status">
         <span class="pill"><strong>${esc(semInfo.name)}</strong></span>
-        <span class="pill">Approved points only</span>
+        <span class="pill">${model.meta.mode === "all" ? "Includes points not yet reviewed" : "Approved points only"}</span>
         <span class="pill">Updated ${updated ? esc(shortDate(updated)) : "today"}</span>
       </div>
     </header>`;
@@ -336,13 +367,13 @@ function render(model) {
 
   if (sealed) {
     const reveal = ymd(CONFIG.sealed.revealOn);
-    html += `<div class="board" role="region" aria-label="Gossage Cup standings">
+    html += `${boardOpen("Gossage Cup standings")}
       <div class="sealed"><div class="big">Standings sealed</div>
       <p>${reveal ? `until the reveal on ${esc(longDate(reveal))}` : "until the reveal"}</p></div>
       ${HOUSES.map(h => `<div class="tile" style="${houseVars(h)}"><div class="place">House</div><div class="name">${esc(h)}</div><div class="num">?</div><div class="gap">&nbsp;</div></div>`).join("")}
-    </div>
+    ${boardClose()}
     <p class="inplay">Every category is still in play until the semester closes. Final placings come out at the reveal.</p>`;
-    html += footerHtml();
+    html += SUMMARY ? "" : footerHtml();
     finish(app, html);
     return;
   }
@@ -351,7 +382,7 @@ function render(model) {
   const allZero = HOUSES.every(h => totals[h] === 0);
   const order = [...HOUSES].sort((a, b) => totals[b] - totals[a] || a.localeCompare(b));
   const maxT = Math.max(1, ...HOUSES.map(h => totals[h]));
-  html += `<div class="board" role="region" aria-label="Gossage Cup points by house">`;
+  html += boardOpen("Gossage Cup points by house");
   for (const h of order) {
     const t = totals[h];
     const higher = HOUSES.filter(x => totals[x] > t);
@@ -376,7 +407,7 @@ function render(model) {
       <div class="bar"><i data-w="${w.toFixed(1)}" style="width:${firstRender && !REDUCED ? 0 : w.toFixed(1)}%"></i></div>
     </div>`;
   }
-  html += `</div>`;
+  html += boardClose();
 
   // Points still in play
   const semCats = scored[sem] || [];
@@ -393,6 +424,14 @@ function render(model) {
   }
   const yearOpen = (scored.Year || []).filter(c => !c.scored).map(c => c.name);
   if (yearOpen.length) inplay += ` ${esc(yearOpen.join(" and "))} ${yearOpen.length === 1 ? "is" : "are"} ranked at year end.`;
+  if (SUMMARY) {
+    const short = (days == null || days >= 0)
+      ? `${days == null ? "" : days === 0 ? `Last day of ${semInfo.name}. ` : days < 10 ? `${days} day${days === 1 ? "" : "s"} left in ${semInfo.name}. ` : `${Math.round(days / 7)} weeks left in ${semInfo.name}. `}${semInfo.after || ""}`
+      : `${semInfo.name} is final.`;
+    html += `<p class="inplay">${esc(short)}</p>${ctaHtml()}`;
+    finish(app, html);
+    return;
+  }
   html += `<p class="inplay">${inplay}</p>`;
 
   // Category grid
@@ -447,7 +486,7 @@ function footerHtml() {
   const c = CONFIG.cupPoints;
   return `<footer>
     <p>Each category ranks the houses 1st to 4th every semester. Cup points: ${c.join(", ")}. Tied houses share the higher place (T-1st, T-1st, 3rd, 4th). A house with no data in a category earns 0.</p>
-    <p>Only Approved and Adjusted submissions count. The board refreshes about every ${CONFIG.refreshMinutes} minutes.</p>
+    <p>${lastModel && lastModel.meta.mode === "all" ? "Every submission counts unless a House Head denies it; points can change after review." : "Only Approved and Adjusted submissions count."} The board refreshes about every ${CONFIG.refreshMinutes} minutes.</p>
   </footer>`;
 }
 
