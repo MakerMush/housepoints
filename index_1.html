@@ -1,0 +1,506 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gossage Cup Scoreboard</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/big-shoulders-display@5/700.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/big-shoulders-display@5/900.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/atkinson-hyperlegible@5/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/atkinson-hyperlegible@5/700.css">
+<style>
+  :root {
+    --bg: #EBEFF3;
+    --panel: #FFFFFF;
+    --panel-2: #F4F6F9;
+    --ink: #121821;
+    --muted: #5A6472;
+    --line: #D3DAE2;
+    --board: #141B26;
+    --tile: #1C2533;
+    --board-ink: #F3F6FA;
+    --board-muted: #9AA6B6;
+    --display: "Big Shoulders Display", "Arial Narrow", Impact, sans-serif;
+    --body: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 16px; line-height: 1.45; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 20px 16px 28px; }
+
+  .eyebrow { font-family: var(--display); font-weight: 700; letter-spacing: .14em; text-transform: uppercase; font-size: .95rem; color: var(--muted); margin: 0; }
+  h1 { font-family: var(--display); font-weight: 900; text-transform: uppercase; font-size: clamp(2.1rem, 6.5vw, 3.6rem); line-height: .95; margin: .15em 0 .35em; letter-spacing: .01em; }
+  .status { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
+  .pill { background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; font-size: .88rem; color: var(--muted); }
+  .pill strong { color: var(--ink); }
+  .notice { background: #E3ECF7; border: 1px solid #BCD0EA; border-radius: 10px; padding: 8px 12px; font-size: .9rem; margin: 0 0 14px; }
+
+  /* Headline scoreboard */
+  .board { background: var(--board); color: var(--board-ink); border-radius: 14px; padding: 12px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .tile { position: relative; background: var(--tile); border-radius: 10px; padding: 12px 14px 18px; overflow: hidden; border-top: 6px solid var(--c); min-width: 0; }
+  .tile .place { font-family: var(--display); font-weight: 700; font-size: 1.05rem; letter-spacing: .1em; color: var(--board-muted); text-transform: uppercase; }
+  .tile .name { font-family: var(--display); font-weight: 900; font-size: 1.7rem; text-transform: uppercase; line-height: 1; margin-top: 2px; }
+  .tile .num { font-family: var(--display); font-weight: 900; font-size: clamp(3rem, 8vw, 4.6rem); line-height: .9; margin: 10px 0 2px; font-variant-numeric: tabular-nums; }
+  .tile .num small { font-family: var(--body); font-weight: 400; font-size: .8rem; color: var(--board-muted); margin-left: 4px; letter-spacing: 0; }
+  .tile .gap { font-size: .95rem; min-height: 1.4em; }
+  .tile .split { font-size: .8rem; color: var(--board-muted); margin-top: 2px; }
+  .bar { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; background: rgba(255,255,255,.08); }
+  .bar i { display: block; height: 100%; background: var(--c); transition: width 1.1s cubic-bezier(.2,.8,.2,1); }
+  @media (prefers-reduced-motion: reduce) { .bar i { transition: none; } }
+
+  .sealed { grid-column: 1 / -1; text-align: center; padding: 18px 12px 6px; }
+  .sealed .big { font-family: var(--display); font-weight: 900; text-transform: uppercase; font-size: clamp(1.8rem, 5vw, 2.6rem); line-height: 1; }
+  .sealed p { color: var(--board-muted); margin: 6px 0 0; }
+
+  .inplay { margin: 14px 2px 24px; }
+
+  /* Sections and tables */
+  section { margin-bottom: 26px; }
+  h2 { font-family: var(--display); font-weight: 900; text-transform: uppercase; font-size: 1.55rem; letter-spacing: .03em; margin: 0 0 4px; }
+  .lede { color: var(--muted); font-size: .9rem; margin: 0 0 10px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  table { border-collapse: separate; border-spacing: 0; width: 100%; min-width: 640px; }
+  th, td { padding: 10px 12px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+  tbody tr:last-child td { border-bottom: 0; }
+  thead th { font-family: var(--display); font-weight: 900; text-transform: uppercase; font-size: 1.15rem; letter-spacing: .04em; background: var(--panel); }
+  thead th.house { box-shadow: inset 0 -4px 0 var(--c); }
+  .catcol { position: sticky; left: 0; background: var(--panel); z-index: 1; width: 170px; min-width: 150px; box-shadow: 1px 0 0 var(--line); }
+  .catname { font-weight: 700; }
+  .catsub { font-size: .8rem; color: var(--muted); }
+  .subhead td { background: var(--panel-2); font-family: var(--display); font-weight: 700; text-transform: uppercase; letter-spacing: .1em; font-size: .9rem; color: var(--muted); padding: 6px 12px; }
+  .subhead .catcol { background: var(--panel-2); }
+
+  .chip { display: inline-block; font-family: var(--display); font-weight: 900; font-size: 1rem; letter-spacing: .05em; padding: 1px 8px; border-radius: 5px; border: 2px solid var(--c); line-height: 1.3; text-transform: uppercase; color: var(--ink); }
+  .p1 { background: var(--c); color: var(--on); }
+  .p2 { background: color-mix(in srgb, var(--c) 55%, #fff); }
+  .p3 { background: color-mix(in srgb, var(--c) 22%, #fff); }
+  .p4 { background: transparent; }
+  .pnone { border-style: dashed; border-color: var(--line); color: var(--muted); }
+  .cup { font-size: .78rem; color: var(--muted); margin-left: 6px; white-space: nowrap; }
+  .val { font-family: var(--display); font-weight: 700; font-size: 1.6rem; line-height: 1.1; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .gapline { font-size: .85rem; color: var(--muted); }
+  .gapline.reach { font-weight: 700; color: var(--ink); }
+  .notyet { color: var(--muted); font-style: italic; }
+  .stat { font-family: var(--display); font-weight: 700; font-size: 1.6rem; font-variant-numeric: tabular-nums; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--c); margin-right: 6px; vertical-align: 1px; }
+
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; font-size: .85rem; color: var(--muted); margin: 0 0 10px; }
+  .legend .chip { --c: #5A6472; --on: #fff; font-size: .85rem; }
+  footer { color: var(--muted); font-size: .85rem; border-top: 1px solid var(--line); padding-top: 12px; }
+  footer p { margin: 0 0 6px; }
+
+  @media (max-width: 760px) {
+    .board { grid-template-columns: repeat(2, 1fr); }
+    .tile .name { font-size: 1.35rem; }
+  }
+  @media (max-width: 360px) {
+    .board { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<main class="wrap" id="app" aria-live="polite"></main>
+
+<script>
+/* =====================================================================
+   CONFIG: everything you would normally change lives here.
+   ===================================================================== */
+const CONFIG = {
+  // Published CSV link for the "Board Feed" tab ONLY. Leave "" to show SAMPLE data.
+  csvUrl: "",
+
+  refreshMinutes: 10,
+  schoolYear: "2026-27",
+
+  // The sheet's Board Feed sends the current semester (_semester). Dates are the
+  // fallback and drive the "weeks left" line. Setup tab marks these as placeholders.
+  defaultSemester: "S1",
+  semesters: {
+    S1: { name: "Semester 1", short: "Sem 1", start: "2026-08-13", end: "2026-12-18", after: "Rankings reset in January." },
+    S2: { name: "Semester 2", short: "Sem 2", start: "2027-01-12", end: "2027-05-28", after: "Final standings at year end." }
+  },
+
+  // Sealed mode: set enabled to true. Numbers are hidden from "from" (optional)
+  // until the morning of "revealOn". Dates are YYYY-MM-DD.
+  sealed: { enabled: false, from: "2026-12-07", revealOn: "2026-12-18" },
+
+  // Colors pulled from the Setup tab. "on" is the text color on a solid chip.
+  houses: [
+    { name: "Animus",     color: "#A61C00", on: "#FFFFFF" },
+    { name: "Humanitas",  color: "#38761D", on: "#FFFFFF" },
+    { name: "Impetus",    color: "#3C78D8", on: "#FFFFFF" },
+    { name: "Integritas", color: "#BF9000", on: "#1A1405" }
+  ],
+
+  cupPoints: [4, 3, 2, 1],      // 1st, 2nd, 3rd, 4th. Ties share the higher place.
+  withinReachPct: 10,           // bold a gap when it is this % of the leader's score or less
+  countYearCategoriesNow: true, // House Games already counts in the sheet's Cup total
+
+  // Units and small labels by category name (names must match the feed).
+  categories: {
+    "Events":        { sub: "Approved event points" },
+    "House Shirts":  { unit: "%", sub: "Weekly average" },
+    "House Games":   { sub: "Ranked once for the year" },
+    "Service Hours": { sub: "Ranked once, at year end" }
+  },
+
+  // SAMPLE data so the page renders before the CSV is hooked up. Same layout as Board Feed.
+  sampleCsv: `Scope,Category,Animus,Humanitas,Impetus,Integritas
+S1,Events,220,290,0,55
+S1,House Shirts,64.6,68.8,61.0,52.2
+S1,Core Values + AE,14,11,14,9
+S1,Athletes + Captains,,,,
+S1,Arts + Seniors,,,,
+S1,Day of Service,,,,
+S1,Honor Swords,,,,
+S1,_Co-run events,2,3,1,2
+S1,_Debriefs filed,9,12,7,5
+S2,Events,0,0,0,0
+Year,House Games,185,182,142,142
+Year,Service Hours,,,,
+Meta,_semester,S1
+Meta,_updated,2026-12-03`
+};
+
+/* ===================================================================== */
+const HOUSES = CONFIG.houses.map(h => h.name);
+const HOUSE = Object.fromEntries(CONFIG.houses.map(h => [h.name, h]));
+const REDUCED = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+let firstRender = true, lastModel = null, lastError = null, usingSample = false;
+
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const ymd = s => { const m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(String(s || "").trim()); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; };
+const today = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); };
+const ordinal = n => { const s = ["th", "st", "nd", "rd"], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); };
+const fmt = n => { if (n == null) return "-"; const r = Math.round(n * 10) / 10; return Number.isInteger(r) ? r.toLocaleString("en-US") : r.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 }); };
+const longDate = d => d.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
+const shortDate = d => d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+const houseVars = h => `--c:${HOUSE[h].color};--on:${HOUSE[h].on}`;
+const catInfo = name => CONFIG.categories[name] || {};
+
+function parseCSV(text) {
+  const rows = []; let row = [], f = "", q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) {
+      if (c === '"' && text[i + 1] === '"') { f += '"'; i++; }
+      else if (c === '"') q = false;
+      else f += c;
+    } else if (c === '"') q = true;
+    else if (c === ",") { row.push(f); f = ""; }
+    else if (c === "\n" || c === "\r") {
+      if (c === "\r" && text[i + 1] === "\n") i++;
+      row.push(f); rows.push(row); row = []; f = "";
+    } else f += c;
+  }
+  if (f !== "" || row.length) { row.push(f); rows.push(row); }
+  return rows;
+}
+
+function toNum(s) {
+  if (s == null) return null;
+  const t = String(s).trim().replace(/[%,$\s]/g, "");
+  if (t === "") return null;
+  const n = Number(t);
+  return Number.isFinite(n) ? n : null;
+}
+
+// Accepts the Board Feed layout (Scope,Category,houses...) or a simple
+// Category,houses... layout (rows apply to the current semester).
+function buildModel(text) {
+  const rows = parseCSV(text).filter(r => r.some(c => String(c).trim() !== ""));
+  if (!rows.length) throw new Error("empty CSV");
+  const head = rows[0].map(c => c.trim());
+  const hasScope = head[0].toLowerCase() === "scope";
+  const off = hasScope ? 1 : 0;
+  const col = {};
+  HOUSES.forEach(h => { col[h] = head.findIndex(x => x.toLowerCase() === h.toLowerCase()); });
+  if (HOUSES.some(h => col[h] < 0)) throw new Error("house columns missing");
+  const model = { meta: {}, scopes: {} };
+  for (const r of rows.slice(1)) {
+    let scope = hasScope ? (r[0] || "").trim() : "__current";
+    const cat = (r[off] || "").trim();
+    if (!cat) continue;
+    if (scope.toLowerCase() === "meta" || (!hasScope && /^_(updated|semester)$/i.test(cat))) {
+      model.meta[cat.replace(/^_/, "").toLowerCase()] = (r[off + 1] || "").trim();
+      continue;
+    }
+    const values = {};
+    HOUSES.forEach(h => { values[h] = toNum(r[col[h]]); });
+    (model.scopes[scope] = model.scopes[scope] || []).push({ name: cat, values });
+  }
+  model.sem = currentSemester(model);
+  if (model.scopes.__current) { model.scopes[model.sem] = model.scopes.__current; delete model.scopes.__current; }
+  return model;
+}
+
+function currentSemester(model) {
+  const s = (model.meta.semester || "").trim();
+  if (CONFIG.semesters[s]) return s;
+  const t = today();
+  for (const [id, v] of Object.entries(CONFIG.semesters)) {
+    const st = ymd(v.start), en = ymd(v.end);
+    if (st && en && t >= st && t <= en) return id;
+  }
+  return CONFIG.defaultSemester;
+}
+
+// Rank one category. Blank = no data (0 Cup points). All blank or all zero = not scored yet.
+function score(values) {
+  const have = HOUSES.filter(h => values[h] != null);
+  const out = { scored: false, res: {} };
+  if (!have.length || have.every(h => values[h] === 0)) {
+    HOUSES.forEach(h => { out.res[h] = { value: values[h], cup: 0 }; });
+    return out;
+  }
+  out.scored = true;
+  const vals = have.map(h => values[h]);
+  const top = Math.max(...vals);
+  const reach = (CONFIG.withinReachPct / 100) * Math.abs(top);
+  HOUSES.forEach(h => {
+    const v = values[h];
+    if (v == null) { out.res[h] = { value: null, cup: 0 }; return; }
+    const higher = vals.filter(x => x > v);
+    const rank = higher.length + 1;
+    const tied = vals.filter(x => x === v).length > 1;
+    let gap = null, nextRank = null, lead = null;
+    if (higher.length) {
+      const up = Math.min(...higher);
+      gap = up - v;
+      nextRank = vals.filter(x => x > up).length + 1;
+    } else if (!tied) {
+      const lower = vals.filter(x => x < v);
+      if (lower.length) lead = v - Math.max(...lower);
+    }
+    const close = gap != null ? gap <= reach : (lead != null && lead <= reach);
+    out.res[h] = { value: v, rank, tied, cup: CONFIG.cupPoints[rank - 1] || 0, gap, nextRank, lead, close };
+  });
+  return out;
+}
+
+function placeLabel(rank, tied) { return (tied ? "T-" : "") + ordinal(rank); }
+function withUnit(n, unit) { return fmt(n) + (unit || ""); }
+
+function cupScopes(sem) {
+  const ids = Object.keys(CONFIG.semesters);
+  const upto = ids.slice(0, ids.indexOf(sem) + 1);
+  return CONFIG.countYearCategoriesNow ? upto.concat("Year") : upto;
+}
+
+function isSealed() {
+  const s = CONFIG.sealed;
+  if (!s || !s.enabled) return false;
+  const t = today(), from = ymd(s.from), reveal = ymd(s.revealOn);
+  if (!reveal) return true;
+  return (!from || t >= from) && t < reveal;
+}
+
+/* ---------- Render ---------- */
+function render(model) {
+  lastModel = model;
+  const app = document.getElementById("app");
+  const sem = model.sem;
+  const semInfo = CONFIG.semesters[sem] || { name: sem, short: sem };
+  const updated = ymd(model.meta.updated);
+  const sealed = isSealed();
+
+  // Score everything
+  const scored = {};
+  for (const [scope, cats] of Object.entries(model.scopes)) {
+    scored[scope] = cats.filter(c => !c.name.startsWith("_")).map(c => ({ name: c.name, ...score(c.values) }));
+  }
+  const totals = {}, split = {};
+  HOUSES.forEach(h => { totals[h] = 0; split[h] = []; });
+  for (const scope of cupScopes(sem)) {
+    const cats = scored[scope] || [];
+    HOUSES.forEach(h => {
+      const pts = cats.reduce((a, c) => a + c.res[h].cup, 0);
+      totals[h] += pts;
+      if (pts) split[h].push(`${scope === "Year" ? "Year" : (CONFIG.semesters[scope] || {}).short || scope}: ${fmt(pts)}`);
+    });
+  }
+
+  let html = `
+    <header>
+      <p class="eyebrow">Cannon School · House Points ${esc(CONFIG.schoolYear)}</p>
+      <h1>Race for the Gossage Cup</h1>
+      <div class="status">
+        <span class="pill"><strong>${esc(semInfo.name)}</strong></span>
+        <span class="pill">Approved points only</span>
+        <span class="pill">Updated ${updated ? esc(shortDate(updated)) : "today"}</span>
+      </div>
+    </header>`;
+
+  if (usingSample) html += `<p class="notice">Sample data. Set <code>csvUrl</code> in the CONFIG block to show the live standings.</p>`;
+  if (lastError) html += `<p class="notice">Couldn't refresh at ${esc(lastError.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }))}. Showing the last standings loaded.</p>`;
+
+  if (sealed) {
+    const reveal = ymd(CONFIG.sealed.revealOn);
+    html += `<div class="board" role="region" aria-label="Gossage Cup standings">
+      <div class="sealed"><div class="big">Standings sealed</div>
+      <p>${reveal ? `until the reveal on ${esc(longDate(reveal))}` : "until the reveal"}</p></div>
+      ${HOUSES.map(h => `<div class="tile" style="${houseVars(h)}"><div class="place">House</div><div class="name">${esc(h)}</div><div class="num">?</div><div class="gap">&nbsp;</div></div>`).join("")}
+    </div>
+    <p class="inplay">Every category is still in play until the semester closes. Final placings come out at the reveal.</p>`;
+    html += footerHtml();
+    finish(app, html);
+    return;
+  }
+
+  // Headline tiles
+  const allZero = HOUSES.every(h => totals[h] === 0);
+  const order = [...HOUSES].sort((a, b) => totals[b] - totals[a] || a.localeCompare(b));
+  const maxT = Math.max(1, ...HOUSES.map(h => totals[h]));
+  html += `<div class="board" role="region" aria-label="Gossage Cup points by house">`;
+  for (const h of order) {
+    const t = totals[h];
+    const higher = HOUSES.filter(x => totals[x] > t);
+    const rank = higher.length + 1;
+    const tied = HOUSES.filter(x => totals[x] === t).length > 1;
+    let gap;
+    if (allZero) gap = "No Cup points yet";
+    else if (!higher.length) {
+      const lower = HOUSES.filter(x => totals[x] < t).map(x => totals[x]);
+      gap = tied ? "Tied for the lead" : `Leads by ${fmt(t - Math.max(...lower))}`;
+    } else {
+      const up = Math.min(...higher.map(x => totals[x]));
+      gap = `${fmt(up - t)} behind ${HOUSES.filter(x => totals[x] === up).join(" & ")}`;
+    }
+    const w = (t / maxT) * 100;
+    html += `<div class="tile" style="${houseVars(h)}">
+      <div class="place">${allZero ? "&nbsp;" : placeLabel(rank, tied)}</div>
+      <div class="name">${esc(h)}</div>
+      <div class="num">${fmt(t)}<small>Cup pts</small></div>
+      <div class="gap">${esc(gap)}</div>
+      <div class="split">${esc(split[h].join(" · ")) || "&nbsp;"}</div>
+      <div class="bar"><i data-w="${w.toFixed(1)}" style="width:${firstRender && !REDUCED ? 0 : w.toFixed(1)}%"></i></div>
+    </div>`;
+  }
+  html += `</div>`;
+
+  // Points still in play
+  const semCats = scored[sem] || [];
+  const end = ymd(semInfo.end);
+  const days = end ? Math.round((end - today()) / 864e5) : null;
+  let inplay = "";
+  if (days == null || days >= 0) {
+    let left = "";
+    if (days != null) left = days === 0 ? `Last day of ${semInfo.name}.` : days < 10 ? `${days} day${days === 1 ? "" : "s"} left in ${semInfo.name}.` : `${Math.round(days / 7)} weeks left in ${semInfo.name}.`;
+    inplay = `<strong>${esc(left)}</strong> All ${semCats.length} semester categories are still in play: up to ${semCats.length * CONFIG.cupPoints[0]} Cup points per house. ${esc(semInfo.after || "")}`;
+  } else {
+    const ids = Object.keys(CONFIG.semesters), next = CONFIG.semesters[ids[ids.indexOf(sem) + 1]];
+    inplay = `<strong>${esc(semInfo.name)} is final.</strong> ${next && ymd(next.start) ? `${esc(next.name)} starts ${esc(longDate(ymd(next.start)))}.` : ""}`;
+  }
+  const yearOpen = (scored.Year || []).filter(c => !c.scored).map(c => c.name);
+  if (yearOpen.length) inplay += ` ${esc(yearOpen.join(" and "))} ${yearOpen.length === 1 ? "is" : "are"} ranked at year end.`;
+  html += `<p class="inplay">${inplay}</p>`;
+
+  // Category grid
+  html += `<section aria-labelledby="grid-h"><h2 id="grid-h">${esc(semInfo.name)} categories</h2>
+    <div class="legend">
+      <span><span class="chip p1">1st</span> solid</span>
+      <span><span class="chip p2">2nd</span> <span class="chip p3">3rd</span> fading</span>
+      <span><span class="chip p4">4th</span> outline</span>
+      <span><b style="color:var(--ink)">Bold gap</b> = within ${CONFIG.withinReachPct}% of the leader</span>
+    </div>
+    <div class="card scroll"><table>
+      <thead><tr><th class="catcol" scope="col">Category</th>${HOUSES.map(h => `<th class="house" scope="col" style="${houseVars(h)}">${esc(h)}</th>`).join("")}</tr></thead>
+      <tbody>${semCats.map(rowHtml).join("")}
+      ${(scored.Year || []).length ? `<tr class="subhead"><td class="catcol">Year categories</td><td colspan="${HOUSES.length}">Ranked once</td></tr>${scored.Year.map(rowHtml).join("")}` : ""}
+      </tbody></table></div></section>`;
+
+  // Leadership counts (not ranked)
+  const stats = (model.scopes[sem] || []).filter(c => c.name.startsWith("_"));
+  if (stats.length) {
+    html += `<section aria-labelledby="lead-h"><h2 id="lead-h">Leadership this semester</h2>
+      <p class="lede">Plain counts from approved submissions. Not ranked and not part of the Cup.</p>
+      <div class="card scroll"><table>
+        <thead><tr><th class="catcol" scope="col">Count</th>${HOUSES.map(h => `<th class="house" scope="col" style="${houseVars(h)}">${esc(h)}</th>`).join("")}</tr></thead>
+        <tbody>${stats.map(s => `<tr><th class="catcol catname" scope="row">${esc(s.name.replace(/^_/, ""))}</th>${HOUSES.map(h => `<td><span class="dot" style="${houseVars(h)}"></span><span class="stat">${s.values[h] == null ? 0 : fmt(s.values[h])}</span></td>`).join("")}</tr>`).join("")}</tbody>
+      </table></div></section>`;
+  }
+
+  html += footerHtml();
+  finish(app, html);
+}
+
+function rowHtml(c) {
+  const info = catInfo(c.name), unit = info.unit || "";
+  const label = `<th class="catcol" scope="row"><div class="catname">${esc(c.name)}</div>${info.sub ? `<div class="catsub">${esc(info.sub)}</div>` : ""}</th>`;
+  if (!c.scored) return `<tr>${label}<td colspan="${HOUSES.length}" class="notyet">Not scored yet</td></tr>`;
+  return `<tr>${label}${HOUSES.map(h => {
+    const r = c.res[h];
+    if (r.value == null) return `<td><span class="chip pnone">No data</span><span class="cup">+0</span><div class="val" style="color:var(--muted)">-</div><div class="gapline">Not yet reported</div></td>`;
+    let gapText;
+    if (r.gap != null) gapText = `${withUnit(r.gap, unit)} behind ${ordinal(r.nextRank)}`;
+    else if (r.tied) gapText = "Tied for 1st";
+    else if (r.lead != null) gapText = `Leads by ${withUnit(r.lead, unit)}`;
+    else gapText = "&nbsp;";
+    return `<td style="${houseVars(h)}">
+      <span class="chip p${Math.min(r.rank, 4)}">${placeLabel(r.rank, r.tied)}</span><span class="cup">+${fmt(r.cup)}</span>
+      <div class="val">${withUnit(r.value, unit)}</div>
+      <div class="gapline${r.close ? " reach" : ""}">${gapText}</div></td>`;
+  }).join("")}</tr>`;
+}
+
+function footerHtml() {
+  const c = CONFIG.cupPoints;
+  return `<footer>
+    <p>Each category ranks the houses 1st to 4th every semester. Cup points: ${c.join(", ")}. Tied houses share the higher place (T-1st, T-1st, 3rd, 4th). A house with no data in a category earns 0.</p>
+    <p>Only Approved and Adjusted submissions count. The board refreshes about every ${CONFIG.refreshMinutes} minutes.</p>
+  </footer>`;
+}
+
+function finish(app, html) {
+  app.innerHTML = html;
+  if (firstRender && !REDUCED) {
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      app.querySelectorAll(".bar i").forEach(el => { el.style.width = el.dataset.w + "%"; });
+    }));
+  }
+  firstRender = false;
+  postHeight();
+}
+
+/* ---------- Auto-height for the WordPress iframe ---------- */
+function postHeight() {
+  if (window.parent === window) return;
+  const h = Math.ceil(document.documentElement.getBoundingClientRect().height);
+  window.parent.postMessage({ type: "gossage-board-height", height: h }, "*");
+}
+if ("ResizeObserver" in window) new ResizeObserver(postHeight).observe(document.documentElement);
+window.addEventListener("load", postHeight);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(postHeight);
+
+/* ---------- Data loading ---------- */
+async function refresh() {
+  if (!CONFIG.csvUrl) {
+    usingSample = true;
+    render(buildModel(CONFIG.sampleCsv));
+    return;
+  }
+  try {
+    const url = CONFIG.csvUrl + (CONFIG.csvUrl.includes("?") ? "&" : "?") + "_=" + Date.now();
+    const res = await fetch(url, { cache: "no-store" });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const text = await res.text();
+    if (/^\s*</.test(text)) throw new Error("not CSV");
+    const model = buildModel(text);
+    lastError = null; usingSample = false;
+    render(model);
+  } catch (e) {
+    console.warn("Scoreboard refresh failed:", e);
+    lastError = new Date();
+    if (lastModel) render(lastModel);
+    else finish(document.getElementById("app"),
+      `<header><p class="eyebrow">Cannon School · House Points ${esc(CONFIG.schoolYear)}</p><h1>Race for the Gossage Cup</h1></header>
+       <p class="notice">Standings are loading. Check back in a few minutes.</p>`);
+  }
+}
+
+refresh();
+setInterval(refresh, Math.max(1, CONFIG.refreshMinutes) * 60000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+</script>
+</body>
+</html>
